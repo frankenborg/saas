@@ -26,8 +26,11 @@
     ['Port Vila', 'Vanuatu'], ['Flamingo Flats', 'Mauritius'], ['Puffin Harbour', 'Faroe Islands'], ['Ponta Delgada', 'Azores, Portugal'],
     ['Hibiscus Hollow', 'Samoa'], ['Rarotonga', 'Cook Islands'], ['Seashell Shore', 'Turks and Caicos Islands'], ['Lazy Lagoon', 'British Virgin Islands'],
   ];
-  const ROLES = ['Admin', 'Member', 'Viewer'];
-  const STATUSES = ['active', 'invited', 'suspended'];
+  const PLANS = ['Free', 'Pro', 'Enterprise'];
+  const STATUSES = ['lead', 'active', 'churned'];
+  // Older saves used app-user fields (role, invited/suspended): map them to client fields.
+  const PLAN_FROM_ROLE = { Admin: 'Enterprise', Member: 'Pro', Viewer: 'Free' };
+  const STATUS_FROM_OLD = { active: 'active', invited: 'lead', suspended: 'churned' };
   const SEED_VERSION = '2';
   const VERSION_KEY = 'saasfactory-meta.clientsSeedVersion'; // not "saasfactory." so the dashboard doesn't count it as a collection
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -53,8 +56,8 @@
         name: `${first} ${last}`,
         email: `${key}@${pick(DOMAINS)}`,
         address: address(),
-        role: Math.random() < 0.1 ? 'Admin' : pick(ROLES.slice(1).concat('Member')),
-        status: Math.random() < 0.75 ? 'active' : pick(STATUSES.slice(1)),
+        plan: (() => { const r = Math.random(); return r < 0.5 ? 'Free' : r < 0.85 ? 'Pro' : 'Enterprise'; })(),
+        status: (() => { const r = Math.random(); return r < 0.65 ? 'active' : r < 0.85 ? 'lead' : 'churned'; })(),
         signup: Date.now() - Math.floor(Math.random() * YEAR),
         demo: true,
       });
@@ -63,7 +66,8 @@
     try { localStorage.setItem(VERSION_KEY, SEED_VERSION); } catch { /* full */ }
   }
 
-  const statusColor = { active: '#5fd38d', invited: '#FFB06D', suspended: '#FF7369' };
+  const statusColor = { lead: '#FFB06D', active: '#5fd38d', churned: '#FF7369' };
+  const planColor = { Free: '#8b8f98', Pro: '#7dd3fc', Enterprise: '#c084fc' };
 
   Factory.register({
     id: 'clients', name: 'Clients', icon: '👥', order: 20,
@@ -77,6 +81,12 @@
         seed(clients);
         emit('clients:changed', clients.all());
       } else if (clients.all().length === 0) { seed(clients); emit('clients:changed', clients.all()); }
+      for (const c of clients.all()) {
+        if (c.plan && STATUSES.includes(c.status)) continue;
+        const { role, ...rest } = c;
+        clients.remove(c.id);
+        clients.add({ ...rest, plan: PLANS.includes(c.plan) ? c.plan : PLAN_FROM_ROLE[role] || 'Free', status: STATUS_FROM_OLD[c.status] || (STATUSES.includes(c.status) ? c.status : 'lead') });
+      }
 
       const search = h('input', { type: 'search', placeholder: 'Search by name, email or address…', 'aria-label': 'Search clients' });
       const count = h('span', { class: 'muted', style: { fontSize: '13px' } });
@@ -94,7 +104,7 @@
             h('div', { class: 'muted', style: { fontSize: '12px', wordBreak: 'break-all' } }, u.email),
             u.address ? h('div', { class: 'muted show-sm', style: { fontSize: '12px' } }, `📬 ${u.address}`) : null),
           h('td', { class: 'hide-sm', style: { fontSize: '13px' } }, u.address || '—'),
-          h('td', { class: 'hide-sm' }, u.role),
+          h('td', { class: 'hide-sm' }, h('span', { class: 'pill', style: { color: planColor[u.plan] || '#ccc', borderColor: planColor[u.plan] || '#2b2e3a' } }, u.plan || '—')),
           h('td', {}, h('span', { class: 'pill', style: { color: statusColor[u.status] || '#ccc', borderColor: statusColor[u.status] || '#2b2e3a' } }, u.status)),
           h('td', { class: 'hide-sm' }, new Date(u.signup).toLocaleDateString()),
           h('td', { style: { textAlign: 'right' } }, h('button', {
@@ -124,7 +134,7 @@
           h('div', { class: 'table-wrap' },
             h('table', {},
               h('thead', {}, h('tr', {},
-                h('th', {}, 'Client'), h('th', { class: 'hide-sm' }, 'Mailing address'), h('th', { class: 'hide-sm' }, 'Role'), h('th', {}, 'Status'),
+                h('th', {}, 'Client'), h('th', { class: 'hide-sm' }, 'Mailing address'), h('th', { class: 'hide-sm' }, 'Plan'), h('th', {}, 'Status'),
                 h('th', { class: 'hide-sm' }, 'Client since'), h('th', {}, h('span', { class: 'sr-only' }, 'Actions')))),
               tbody))),
       );
