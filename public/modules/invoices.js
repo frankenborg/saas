@@ -139,7 +139,7 @@
         list.replaceChildren(...rows.map(({ inv, mood }) => {
           const client = clients.get(inv.clientId);
           const name = client ? client.name : `${inv.clientName || 'Unknown client'} (deleted)`;
-          return h('div', { class: `card inv-${inv.paid ? 'paid' : mood.id}`, style: { borderColor: inv.paid ? '#1e2029' : mood.color, opacity: inv.paid ? '.75' : '1' } },
+          const card = h('div', { class: `card inv-${inv.paid ? 'paid' : mood.id}`, style: { borderColor: inv.paid ? '#1e2029' : mood.color, opacity: inv.paid ? '.75' : '1' } },
             h('div', { class: 'row', style: { justifyContent: 'space-between', alignItems: 'flex-start' } },
               h('div', { class: 'row', style: { alignItems: 'flex-start', flexWrap: 'nowrap', minWidth: '0' } },
                 h('span', { class: 'inv-emoji', 'aria-hidden': 'true' }, inv.paid ? '✅' : mood.emoji),
@@ -162,6 +162,12 @@
                 if (!confirm('Delete this invoice?')) return;
                 invoices.remove(inv.id); toast('Invoice deleted'); draw();
               } }, 'Delete')));
+          // Other modules can add buttons to the actions row and content below it.
+          const actions = card.lastElementChild;
+          const slot = h('div');
+          card.append(slot);
+          emit('invoices:card', { el: slot, actions, invoice: inv, client });
+          return card;
         }));
       }
 
