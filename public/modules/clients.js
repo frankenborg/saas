@@ -107,6 +107,8 @@
       };
       const count = h('span', { class: 'muted', style: { fontSize: '13px' } });
       const tbody = h('tbody');
+      // Other modules can add small things under each client's name via the "clients:row" event.
+      const rowSlot = (u) => { const s = h('div'); emit('clients:row', { el: s, client: u }); return s; };
 
       const draw = () => {
         const q = search.value.trim().toLowerCase();
@@ -122,6 +124,7 @@
               onclick: () => { openId = openId === u.id ? null : u.id; draw(); },
             }, `${openId === u.id ? '▾' : '▸'} ${u.name}`),
             h('div', { class: 'muted', style: { fontSize: '12px', wordBreak: 'break-all' } }, u.email),
+            rowSlot(u),
             u.address ? h('div', { class: 'muted show-sm', style: { fontSize: '12px' } }, `📬 ${u.address}`) : null),
           h('td', { class: 'hide-sm', style: { fontSize: '13px' } }, u.address || '—'),
           h('td', { class: 'hide-sm' }, h('span', { class: 'pill', style: { color: planColor[u.plan] || '#ccc', borderColor: planColor[u.plan] || '#2b2e3a' } }, u.plan || '—')),
