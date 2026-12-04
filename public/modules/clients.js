@@ -88,7 +88,23 @@
         clients.add({ ...rest, plan: PLANS.includes(c.plan) ? c.plan : PLAN_FROM_ROLE[role] || 'Free', status: STATUS_FROM_OLD[c.status] || (STATUSES.includes(c.status) ? c.status : 'lead') });
       }
 
+      let openId = null;
       const search = h('input', { type: 'search', placeholder: 'Search by name, email or address…', 'aria-label': 'Search clients' });
+
+      // Expanded detail panel for one client; other modules can add to it via the "clients:detail" event.
+      const detailRow = (u) => {
+        const slot = h('div');
+        const fact = (label, value) => h('div', { style: { minWidth: '0' } },
+          h('div', { class: 'muted', style: { fontSize: '12px' } }, label),
+          h('div', { style: { wordBreak: 'break-word' } }, value));
+        const row = h('tr', {}, h('td', { colspan: 6, id: `cl-detail-${u.id}`, style: { background: '#101118' } },
+          h('div', { class: 'grid', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '10px' } },
+            fact('Email', u.email || '—'), fact('Mailing address', u.address || '—'), fact('Plan', u.plan || '—'),
+            fact('Status', u.status || '—'), fact('Client since', u.signup ? new Date(u.signup).toLocaleDateString() : '—')),
+          slot));
+        emit('clients:detail', { el: slot, client: u });
+        return row;
+      };
       const count = h('span', { class: 'muted', style: { fontSize: '13px' } });
       const tbody = h('tbody');
 
@@ -98,9 +114,13 @@
           .filter((u) => !q || [u.name, u.email, u.address].some((f) => (f || '').toLowerCase().includes(q)))
           .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
         count.textContent = `${rows.length} of ${clients.all().length} clients`;
-        tbody.replaceChildren(...rows.map((u) => h('tr', {},
+        tbody.replaceChildren(...rows.flatMap((u) => [h('tr', {},
           h('td', {},
-            h('div', { style: { fontWeight: '700' } }, u.name),
+            h('button', {
+              type: 'button', 'aria-expanded': String(openId === u.id), 'aria-controls': `cl-detail-${u.id}`,
+              style: { background: 'none', border: '0', padding: '0', color: 'inherit', font: 'inherit', fontWeight: '700', textAlign: 'left', cursor: 'pointer', textDecoration: 'underline dotted', textUnderlineOffset: '3px' },
+              onclick: () => { openId = openId === u.id ? null : u.id; draw(); },
+            }, `${openId === u.id ? '▾' : '▸'} ${u.name}`),
             h('div', { class: 'muted', style: { fontSize: '12px', wordBreak: 'break-all' } }, u.email),
             u.address ? h('div', { class: 'muted show-sm', style: { fontSize: '12px' } }, `📬 ${u.address}`) : null),
           h('td', { class: 'hide-sm', style: { fontSize: '13px' } }, u.address || '—'),
@@ -109,8 +129,8 @@
           h('td', { class: 'hide-sm' }, new Date(u.signup).toLocaleDateString()),
           h('td', { style: { textAlign: 'right' } }, h('button', {
             class: 'btn line sm', type: 'button', 'aria-label': `Delete ${u.name}`,
-            onclick: () => { clients.remove(u.id); emit('clients:changed', clients.all()); toast('Client deleted'); draw(); },
-          }, 'Delete')))));
+            onclick: () => { if (openId === u.id) openId = null; clients.remove(u.id); emit('clients:changed', clients.all()); toast('Client deleted'); draw(); },
+          }, 'Delete'))), openId === u.id ? detailRow(u) : null].filter(Boolean)));
         if (!rows.length) tbody.append(h('tr', {}, h('td', { colspan: 6, class: 'muted' }, 'No clients match your search.')));
       };
 
@@ -128,6 +148,7 @@
       el.append(
         h('div', { class: 'row', style: { justifyContent: 'space-between', marginBottom: '12px' } },
           h('span', { class: 'pill demo' }, 'Demo data'), reset),
+        h('p', { class: 'muted', style: { margin: '0 0 12px', fontSize: '13px' } }, 'Tap a client name to see their details and today\'s business horoscope.'),
         h('div', { class: 'card' },
           search,
           h('div', { style: { margin: '8px 0 4px' } }, count),
